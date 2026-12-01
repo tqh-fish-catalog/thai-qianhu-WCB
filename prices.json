@@ -1,8 +1,12 @@
 {
   "defaults": {
-    "HM-FANCY SELECTIVE BETTA": { "price": 8.00, "pack": 360 },
-    "PKHM FANCY BETTA": { "price": 12.00, "pack": 100 },
-    "AULONACARA-GRADED": { "price": 8.00, "pack": 45 }
+    "AULONACARA_GRADED (S)": { "price": 8.00, "pack": 45 },
+    "BLACK STAR AVARTAR _ MALE (N) & FEMALE (FN)": { "price": 15.00, "pack": 360 },
+    "CT-BLACK BUTTERFLY_MALE (KCT)": { "price": 6.25, "pack": 360 },
+    "BLACK DIAMOND-HYBRID_MALE(BM) & FEMALE (BF)": { "price": 230.00, "pack": 3 },
+    "PKHM - CANDY DUMBO_MALE (N)": { "price": 10.00, "pack": 360 },
+    "PKHM FANCY BETTA_MALE (MB)": { "price": 15.00, "pack": 360 },
+    "PKHM HELLBOY+STAR TAIL_MALE (N) & FEMALE (FN)": { "price": 6.25, "pack": 400 }
   },
   "fish": {}
 }
