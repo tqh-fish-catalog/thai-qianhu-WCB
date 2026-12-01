@@ -1,0 +1,8 @@
+{
+  "defaults": {
+    "HM-FANCY SELECTIVE BETTA": { "price": 8.00, "pack": 360 },
+    "PKHM FANCY BETTA": { "price": 12.00, "pack": 100 },
+    "AULONACARA-GRADED": { "price": 8.00, "pack": 45 }
+  },
+  "fish": {}
+}
