@@ -109,10 +109,18 @@ textarea{min-height:170px;font-family:ui-monospace,monospace}
 .lbbar{display:flex;justify-content:space-between;align-items:center;padding:10px 14px;gap:8px}
 #toast{position:fixed;left:50%;bottom:80px;transform:translateX(-50%);background:#111;color:#fff;padding:8px 16px;border-radius:8px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:30}
 #toast.on{opacity:1}
+header{position:relative}
+#pbtn{position:absolute;top:10px;right:14px;display:flex;align-items:center;gap:6px;padding:6px 12px;border:1.5px solid var(--line);border-radius:999px;background:var(--surface);color:var(--muted);font:600 12px Inter,sans-serif;cursor:pointer;max-width:70vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#pbtn.on{background:#1b2f4b;border-color:#1b2f4b;color:#fff}
+.pr{display:flex;gap:6px;flex-wrap:wrap;padding:0 10px 10px}
+.pr span{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:3px 8px;font-size:12px;color:var(--muted)}
+.pr b{color:var(--ink);font-weight:600}
+#tpl{position:fixed;left:8px;bottom:8px;z-index:12;font:600 12px Inter,sans-serif;padding:8px 12px;border-radius:8px;border:1.5px solid var(--line);background:var(--surface);color:var(--ink);cursor:pointer}
 </style>
 </head>
 <body>
 <header>
+  <button id="pbtn" aria-label="Partner price">🔑 Partner Price</button>
   <h1>Ornamental Fish Export Catalog</h1>
   <p>Tap a photo or video to open it. Press Select on the fish you like, then copy your order list and send it to us.</p>
 </header>
@@ -137,6 +145,10 @@ textarea{min-height:170px;font-family:ui-monospace,monospace}
 
 <dialog id="ml"><div class="dlg"><h3><span>My list</span><small id="mn"></small></h3><div class="mlist" id="mlist"></div><div class="macts"><button class="pri" id="mcopy">Copy list</button></div><div class="macts"><button id="mclr">Clear all</button><button id="mx">Close</button></div></div></dialog>
 
+<dialog id="pd"><div class="dlg"><h3>Partner code</h3>
+  <input id="pcode" placeholder="Enter your partner code" autocomplete="off" autocapitalize="characters" spellcheck="false">
+  <div id="perr" style="color:#b91c1c;font-size:13px;min-height:18px"></div>
+  <div class="row"><button class="btn fill" id="pgo">Unlock</button><button class="btn ghost" data-close>Close</button></div></div></dialog>
 <script>
 /* ================= SETTINGS (ไม่ต้องแก้ก็ใช้ได้) =================
    เว็บจะอ่านโฟลเดอร์ทั้งหมดใน Repo อัตโนมัติ: 1 โฟลเดอร์ = 1 หมวด
@@ -160,8 +172,11 @@ let CATALOG=[], active="ALL", SOLD=new Set();
 /* รายชื่อปลาที่ขายแล้วอยู่ในไฟล์ sold.txt (บรรทัดละ 1 รหัส) */
 async function loadSold(){
   try{const r=await fetch("sold.txt?t="+Date.now(),{cache:"no-store"});if(!r.ok)return;
-    (await r.text()).split(/[\n,]/).forEach(x=>{x=x.replace(/#.*/,"").trim().toLowerCase();if(x)SOLD.add(x)})}catch(e){}}
-const isSold=(l,it)=>SOLD.has(String(it.n).toLowerCase())||SOLD.has((l.folder+"/"+it.n).toLowerCase());
+    (await r.text()).split(/[\n,]/).forEach(x=>{x=x.replace(/#.*/,"").trim();if(!x)return;
+      const i=x.lastIndexOf("/");SOLD.add(i<0?norm(x):norm(x.slice(0,i))+"/"+norm(x.slice(i+1)))})}catch(e){}}
+/* เทียบรหัสโดยไม่สนตัวพิมพ์ ช่องว่าง - _ : "S 2", "S-2", "s2" ถือว่าเหมือนกัน */
+function norm(t){return String(t).toLowerCase().replace(/[\s_-]+/g,"")}
+const isSold=(l,it)=>SOLD.has(norm(it.n))||SOLD.has(norm(l.folder)+"/"+norm(it.n));
 
 function toast(t){const e=$("#toast");e.textContent=t;e.classList.add("on");setTimeout(()=>e.classList.remove("on"),1600)}
 function isSel(f,n){return sel.has(f)&&sel.get(f).has(n)}
@@ -273,7 +288,9 @@ function card(l,it){
   b.setAttribute("aria-pressed",isSel(l.folder,n));
   if(sold){b.textContent="Sold out";b.disabled=true}
   b.onclick=()=>{toggle(l.folder,n);const on=isSel(l.folder,n);c.classList.toggle("sel",on);b.textContent=on?"Selected ✓":"Select";b.setAttribute("aria-pressed",on)};
-  m.appendChild(b);c.append(ph,m);return c}
+  m.appendChild(b);c.append(ph,m);
+  if(DEALER&&PRICES)c.appendChild(priceRow(l,it));
+  return c}
 function toggle(f,n){
   if(!sel.has(f))sel.set(f,new Set());
   const s=sel.get(f);s.has(n)?s.delete(n):s.add(n);
@@ -293,7 +310,7 @@ function openLb(l,it){lbCur={l,n:it.n,sold:isSold(l,it)};
   const im=$("#lbImg"),vd=$("#lbVid");
   if(it.video){im.hidden=true;vd.hidden=false;vd.src=src(l,it);vd.play().catch(()=>{})}
   else{vd.hidden=true;im.hidden=false;im.src=src(l,it)}
-  $("#lbCap").textContent=`${l.title} ${code(it.n)}`;syncLb();$("#lb").showModal()}
+  $("#lbCap").textContent=`${l.title} ${code(it.n)}`+priceTxt(l,it);syncLb();$("#lb").showModal()}
 function syncLb(){const {l,n}=lbCur;const b=$("#lbSel");const so=lbCur.sold;b.disabled=so;b.textContent=so?"Sold out":isSel(l.folder,n)?"Selected ✓":"Select";b.style.setProperty("--c",l.color)}
 $("#lbSel").onclick=()=>{if(lbCur.sold)return;toggle(lbCur.l.folder,lbCur.n);syncLb();
   const c=document.querySelector(`.card[data-f="${CSS.escape(lbCur.l.folder)}"][data-n="${CSS.escape(String(lbCur.n))}"]`);
@@ -329,6 +346,43 @@ $("#mx").onclick=()=>$("#ml").close();
 $("#mclr").onclick=clearAll;
 $("#ml").addEventListener("click",e=>{if(e.target.id==="ml")e.target.close()});
 
+/* ================= DEALER MODE (ซ่อน/แสดงราคา) =================
+   ค่าเริ่มต้น: ไม่แสดงราคาและ Pack และไม่โหลด prices.json
+   ใส่รหัสตัวแทนถูกต้อง -> โหลด prices.json แล้วแสดง Price / Pack บนการ์ด
+   เพิ่ม/ลดรหัสได้ที่นี่ (ไม่สนตัวพิมพ์เล็ก-ใหญ่)                           */
+const PARTNER_CODES=["GAC01","WCB01"];
+let DEALER=null,PRICES=null,PF=new Map(),PD=new Map();
+function loadPriceMaps(j){
+  PRICES=j;PF=new Map();PD=new Map();
+  Object.entries(j.fish||{}).forEach(([k,v])=>{const i=k.lastIndexOf("/");PF.set(i<0?norm(k):norm(k.slice(0,i))+"/"+norm(k.slice(i+1)),v)});
+  Object.entries(j.defaults||{}).forEach(([k,v])=>PD.set(norm(k),v))}
+function priceFor(l,it){const k=norm(it.n);return PF.get(norm(l.folder)+"/"+k)||PF.get(k)||PD.get(norm(l.folder))||null}
+function fmtPrice(e){const p=e&&Number(e.price);return p>0?((PRICES.currency?PRICES.currency+" ":"")+p.toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2})):"—"}
+function fmtPack(e){const k=e&&Number(e.pack);return k>0?String(k):"—"}
+function priceTxt(l,it){if(!DEALER||!PRICES)return"";const e=priceFor(l,it);return` · ${fmtPrice(e)} · Pack ${fmtPack(e)}`}
+function priceRow(l,it){const e=priceFor(l,it),d=document.createElement("div");d.className="pr";
+  d.innerHTML=`<span>Price <b></b></span><span>Pack <b></b></span>`;const b=d.querySelectorAll("b");b[0].textContent=fmtPrice(e);b[1].textContent=fmtPack(e);return d}
+function paintPBtn(){const b=$("#pbtn");if(DEALER){b.classList.add("on");b.textContent=`Dealer: ${DEALER} (Hide Price)`}else{b.classList.remove("on");b.textContent="🔑 Partner Price"}}
+async function unlock(codeIn,silent){
+  const c=String(codeIn||"").trim().toUpperCase();
+  if(!PARTNER_CODES.map(x=>x.toUpperCase()).includes(c)){if(!silent)$("#perr").textContent="Invalid partner code.";return false}
+  try{const r=await fetch("prices.json?t="+Date.now(),{cache:"no-store"});if(!r.ok)throw 0;loadPriceMaps(await r.json())}
+  catch(e){if(!silent)$("#perr").textContent="Could not load prices.json.";return false}
+  DEALER=c;try{sessionStorage.setItem("dealer",c)}catch(e){}
+  paintPBtn();render();return true}
+function lockPrices(){DEALER=null;PRICES=null;PF=new Map();PD=new Map();try{sessionStorage.removeItem("dealer")}catch(e){}paintPBtn();render()}
+$("#pbtn").onclick=()=>{if(DEALER)return lockPrices();$("#perr").textContent="";$("#pcode").value="";$("#pd").showModal();setTimeout(()=>$("#pcode").focus(),50)};
+$("#pgo").onclick=async()=>{if(await unlock($("#pcode").value)){$("#pd").close();toast("Dealer prices on")}};
+$("#pcode").addEventListener("keydown",e=>{if(e.key==="Enter")$("#pgo").click()});
+document.querySelectorAll("#pd [data-close]").forEach(b=>b.onclick=()=>$("#pd").close());
+/* ?template=1 -> ปุ่มดาวน์โหลด prices.json ที่มีปลาทุกตัวในแค็ตตาล็อกนี้ (ราคา 0 รอกรอก) */
+function showTemplateBtn(){
+  const b=document.createElement("button");b.id="tpl";b.textContent="Download prices.json template";
+  b.onclick=()=>{const o={_readme:"price/pack = 0 means not set (shown as a dash). Keys in fish are the code shown under each photo; use FOLDER/CODE only if two folders share a code.",currency:"USD",defaults:{},fish:{}};
+    CATALOG.forEach(l=>{o.defaults[l.folder]={price:0,pack:0};l.items.forEach(it=>{o.fish[String(it.n)]={price:0,pack:0}})});
+    const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify(o,null,2)],{type:"application/json"}));a.download="prices.json";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)};
+  document.body.appendChild(b)}
+
 /* ---------- เริ่มทำงาน ---------- */
 (async()=>{
   const main=$("#main"),repo=detectRepo();
@@ -339,7 +393,10 @@ $("#ml").addEventListener("click",e=>{if(e.target.id==="ml")e.target.close()});
   if(!CATALOG.length)return fail("No photo folders found yet. Add folders with images to the repository.");
   const want=new URLSearchParams(location.search).get("lot");
   if(want)want.split(",").forEach(w=>{const m=CATALOG.find(l=>l.folder.toLowerCase()===w.trim().toLowerCase());if(m)selCats.add(m.folder)});
-  render()})();
+  render();
+  let saved=null;try{saved=sessionStorage.getItem("dealer")}catch(e){}
+  if(saved)await unlock(saved,true);
+  if(new URLSearchParams(location.search).get("template")==="1")showTemplateBtn()})();
 </script>
 </body>
 </html>
