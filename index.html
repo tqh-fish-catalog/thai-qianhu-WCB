@@ -168,15 +168,28 @@ const nat=(a,b)=>a.localeCompare(b,undefined,{numeric:true,sensitivity:"base"});
 const code=n=>String(n); // รหัส = ชื่อไฟล์ (ไม่รวมนามสกุล)
 const hash=t=>{let h=0;for(const c of t)h=(h*31+c.charCodeAt(0))>>>0;return h};
 const sel=new Map(); // folder -> Set of codes
-let CATALOG=[], active="ALL", SOLD=new Set();
-/* รายชื่อปลาที่ขายแล้วอยู่ในไฟล์ sold.txt (บรรทัดละ 1 รหัส) */
-async function loadSold(){
-  try{const r=await fetch("sold.txt?t="+Date.now(),{cache:"no-store"});if(!r.ok)return;
-    (await r.text()).split(/[\n,]/).forEach(x=>{x=x.replace(/#.*/,"").trim();if(!x)return;
-      const i=x.lastIndexOf("/");SOLD.add(i<0?norm(x):norm(x.slice(0,i))+"/"+norm(x.slice(i+1)))})}catch(e){}}
-/* เทียบรหัสโดยไม่สนตัวพิมพ์ ช่องว่าง - _ : "S 2", "S-2", "s2" ถือว่าเหมือนกัน */
+let CATALOG=[], active="ALL", SOLD=new Set(), SOLD_F=new Set(), SOLD_RAW=[];
+/* ===== sold.txt : ก๊อปข้อความจากลูกค้ามาวางได้เลย รองรับ 3 แบบ ปนกันได้ =====
+   1)  N 70                                   รหัสล้วน (ขึ้น SOLD OUT ทุกโฟลเดอร์ที่มีรหัสนี้)
+   2)  ชื่อโฟลเดอร์: รหัส, รหัส              เช่น  PKHM FANCY BETTA_MALE (MB): MB8, MB23
+   3)  ชื่อโฟลเดอร์/รหัส
+   ชื่อโฟลเดอร์ไม่สนตัวพิมพ์เล็ก-ใหญ่ ช่องว่าง - _ ; ถ้าชื่อไม่ตรงกับโฟลเดอร์ใน Repo จะใช้รหัสอย่างเดียวแทน
+   บรรทัดที่ขึ้นต้นด้วย # เป็นหมายเหตุ */
 function norm(t){return String(t).toLowerCase().replace(/[\s_-]+/g,"")}
-const isSold=(l,it)=>SOLD.has(norm(it.n))||SOLD.has(norm(l.folder)+"/"+norm(it.n));
+function parseSold(text){
+  SOLD_RAW=[];
+  text.split("\n").forEach(line=>{
+    line=line.replace(/#.*/,"").trim();if(!line)return;
+    const ci=line.lastIndexOf(":");
+    if(ci>0){const f=norm(line.slice(0,ci));line.slice(ci+1).split(",").forEach(c=>{c=norm(c);if(c)SOLD_RAW.push([f,c])});return}
+    line.split(",").forEach(x=>{x=x.trim();if(!x)return;const i=x.lastIndexOf("/");
+      i<0?SOLD_RAW.push([null,norm(x)]):SOLD_RAW.push([norm(x.slice(0,i)),norm(x.slice(i+1))])})})}
+async function loadSold(){
+  try{const r=await fetch("sold.txt?t="+Date.now(),{cache:"no-store"});if(!r.ok)return;parseSold(await r.text())}catch(e){}}
+function finalizeSold(){
+  const fs=new Set(CATALOG.map(l=>norm(l.folder)));SOLD=new Set();SOLD_F=new Set();
+  SOLD_RAW.forEach(([f,c])=>{if(f&&fs.has(f))SOLD_F.add(f+"/"+c);else SOLD.add(c)})}
+const isSold=(l,it)=>{const c=norm(it.n);return SOLD.has(c)||SOLD_F.has(norm(l.folder)+"/"+c)};
 
 function toast(t){const e=$("#toast");e.textContent=t;e.classList.add("on");setTimeout(()=>e.classList.remove("on"),1600)}
 function isSel(f,n){return sel.has(f)&&sel.get(f).has(n)}
@@ -350,7 +363,7 @@ $("#ml").addEventListener("click",e=>{if(e.target.id==="ml")e.target.close()});
    ค่าเริ่มต้น: ไม่แสดงราคาและ Pack และไม่โหลด prices.json
    ใส่รหัสตัวแทนถูกต้อง -> โหลด prices.json แล้วแสดง Price / Pack บนการ์ด
    เพิ่ม/ลดรหัสได้ที่นี่ (ไม่สนตัวพิมพ์เล็ก-ใหญ่)                           */
-const PARTNER_CODES=["GAC01","WCB01"];
+const PARTNER_CODES=["GAC01","WCB01","E0278"];
 let DEALER=null,PRICES=null,PF=new Map(),PD=new Map();
 function loadPriceMaps(j){
   PRICES=j;PF=new Map();PD=new Map();
@@ -388,7 +401,7 @@ function showTemplateBtn(){
   const main=$("#main"),repo=detectRepo();
   const fail=t=>{main.innerHTML=`<p class="msg">${t}</p>`};
   if(!repo)return fail("Catalog can’t load here. Open it from your GitHub Pages address (username.github.io/repo), or set GITHUB_REPO in index.html.");
-  try{await loadSold();CATALOG=buildCatalog(await fetchTree(repo))}
+  try{await loadSold();CATALOG=buildCatalog(await fetchTree(repo));finalizeSold()}
   catch(e){return fail(e.message==="RATE"?"GitHub is limiting requests right now. Please try again in a few minutes.":"Couldn’t read the catalog from GitHub. Check that the repository is public.")}
   if(!CATALOG.length)return fail("No photo folders found yet. Add folders with images to the repository.");
   const want=new URLSearchParams(location.search).get("lot");
